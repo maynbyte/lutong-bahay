@@ -4,21 +4,49 @@ import 'package:flutter/foundation.dart';
 
 const local = MethodChannel('lutong/local');
 
-String amount(String ingredient, double ratio) {
+({String quantity, String rest}) splitAmount(String ingredient, double ratio) {
   final m = RegExp(
     r'^(?:(\d+) )?(\d+)/(\d+)|^\d+(?:\.\d+)?',
   ).firstMatch(ingredient);
-  if (m == null || ratio == 1) return ingredient;
+  if (m == null) return (quantity: '', rest: ingredient);
+  final raw = m[0]!;
+  final rest = ingredient.substring(m.end);
+  if (ratio == 1) return (quantity: raw, rest: rest);
   final a = m[2] == null
-      ? double.tryParse(m[0]!) ?? 0
+      ? double.tryParse(raw) ?? 0
       : (double.tryParse(m[1] ?? '') ?? 0) +
             double.parse(m[2]!) / double.parse(m[3]!);
-  if (!a.isFinite) return ingredient;
+  if (!a.isFinite) return (quantity: raw, rest: rest);
   final n = a * ratio;
   final rounded = n
       .toStringAsFixed(n < .01 ? 4 : 2)
       .replaceFirst(RegExp(r'\.?0+$'), '');
-  return (rounded == '0' ? '<0.01' : rounded) + ingredient.substring(m.end);
+  return (quantity: rounded == '0' ? '<0.01' : rounded, rest: rest);
+}
+
+String amount(String ingredient, double ratio) {
+  final parts = splitAmount(ingredient, ratio);
+  return '${parts.quantity}${parts.rest}';
+}
+
+int? stepMinutes(String step) {
+  final minMatch = RegExp(
+    r'(\d+)\s*(?:(?:–|-|to)\s*\d+\s*)?(?:minutes?|mins?)\b',
+    caseSensitive: false,
+  ).firstMatch(step);
+  if (minMatch != null) {
+    final mins = int.tryParse(minMatch.group(1)!);
+    if (mins != null && mins >= 1 && mins <= 360) return mins;
+  }
+  final hrMatch = RegExp(
+    r'(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b',
+    caseSensitive: false,
+  ).firstMatch(step);
+  if (hrMatch != null) {
+    final hrs = double.tryParse(hrMatch.group(1)!);
+    if (hrs != null && hrs > 0 && hrs <= 6) return (hrs * 60).round();
+  }
+  return null;
 }
 
 class Dish {
