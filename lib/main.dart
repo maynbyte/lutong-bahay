@@ -1224,37 +1224,6 @@ class _Browse extends State<Browse> {
             ],
           ),
           actions: [
-            Tooltip(
-              message: 'Available offline',
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: width >= 360 ? 9 : 7,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: p.freshSoft,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.offline_pin, color: p.fresh, size: 16),
-                    if (width >= 360) ...[
-                      gap(4),
-                      Text(
-                        'Offline',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: p.fresh,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            gap(4),
             IconButton(
               tooltip: b.dark ? 'Light mode' : 'Dark mode',
               onPressed: () => settings('dark'),
