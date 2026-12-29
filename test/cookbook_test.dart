@@ -191,4 +191,48 @@ void main() {
     await tap(t, find.text('Delete'));
     expect(b.own, isEmpty);
   });
+  test('splits quantities and detects step timer durations', () {
+    final scaled = splitAmount('1/4 cup soy sauce', 2);
+    expect(scaled.quantity, '0.5');
+    expect(scaled.rest, ' cup soy sauce');
+    expect(splitAmount('salt to taste', 2).quantity, '');
+    expect(stepMinutes('Chill chicken for 30 minutes.'), 30);
+    expect(stepMinutes('Simmer 15–20 mins until tender.'), 15);
+    expect(stepMinutes('Braise for 1.5 hours.'), 90);
+    expect(stepMinutes('Serve warm with rice.'), isNull);
+  });
+  testWidgets(
+    'hero shuffle, quick filters, servings multipliers, smart timer and cuisines regions',
+    (t) async {
+      final b = await start(t);
+      // Shuffle Today's ulam hero card away from Chicken Adobo
+      await tap(t, find.byTooltip('Surprise me'));
+      expect(find.text('Sinigang na Baboy'), findsOneWidget);
+      // Toggle quick filter and dark mode
+      await tap(t, find.text('≤40 min'));
+      expect(find.text('Clear'), findsOneWidget);
+      await tap(t, find.text('Clear'));
+      await tap(t, find.byTooltip('Dark mode'));
+      expect(b.dark, true);
+      // Jump to Bicol from Cuisines regional strip
+      await tap(t, find.text('Cuisines'));
+      expect(find.text('World kitchen'), findsOneWidget);
+      await tap(t, find.text('Bicol'));
+      expect(find.text('Bicol Express'), findsOneWidget);
+      // Open Chicken Adobo via Home, test 2x multiplier, prep progress, and smart 30:00 timer
+      await tap(t, find.text('Home'));
+      await tap(t, find.text('Chicken Adobo'));
+      await tap(t, find.text('2× (8)'));
+      expect(find.text('8 servings'), findsOneWidget);
+      await tap(t, find.byType(CheckboxListTile));
+      expect(find.text('1 of 11 prepped'), findsOneWidget);
+      await tap(t, find.text('Start cooking'));
+      // Step 1 mentions 30 minutes -> timer auto-initializes to 30:00
+      expect(find.text('30:00'), findsOneWidget);
+      expect(find.text('Screen stays awake'), findsOneWidget);
+      // Synced ingredients sheet reflects the checked item from Detail
+      await tap(t, find.byTooltip('Ingredients'));
+      expect(find.text('1/11 prepped'), findsOneWidget);
+    },
+  );
 }
