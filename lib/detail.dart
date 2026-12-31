@@ -191,7 +191,7 @@ class _Detail extends State<Detail> {
                 ),
                 gap(4),
               ],
-              Heart(book, d),
+              if (d.fromWeb) DownloadAction(book, d) else Heart(book, d),
               gap(12),
             ],
             flexibleSpace: LayoutBuilder(
@@ -242,7 +242,7 @@ class _Detail extends State<Detail> {
                     if (collapsed)
                       Positioned(
                         left: 66,
-                        right: d.mine ? 156 : 64,
+                        right: d.mine || d.fromWeb ? 156 : 64,
                         bottom: 14,
                         child: Text(
                           d.name,
@@ -280,6 +280,24 @@ class _Detail extends State<Detail> {
                       ),
                       gap(4),
                       Text(d.name, style: title(29)),
+                      if (d.fromWeb) ...[
+                        gap(6),
+                        ListenableBuilder(
+                          listenable: book,
+                          builder: (c, _) => Text(
+                            book.downloaded(d.id) == null
+                                ? 'Online preview · Open Recipe Corpus'
+                                : 'Downloaded · Available offline',
+                            style: TextStyle(
+                              color: p.fresh,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'Check translated instructions and amounts before cooking.',
+                        ),
+                      ],
                       gap(10),
                       Row(
                         children: [
@@ -493,7 +511,37 @@ class _Detail extends State<Detail> {
                       ],
                       gap(10),
                       // Attribution & Cooking Notes cards
-                      if (source.isNotEmpty)
+                      if (d.fromWeb)
+                        Card(
+                          child: ExpansionTile(
+                            leading: Icon(Icons.public, color: p.accent),
+                            title: const Text('Source & license'),
+                            subtitle: const Text(
+                              'Open Recipe Corpus · CC BY-SA 4.0',
+                            ),
+                            childrenPadding: const EdgeInsets.all(16),
+                            children: [
+                              SelectableText(
+                                d.credits,
+                                style: TextStyle(color: p.muted, height: 1.5),
+                              ),
+                              if (d.photo.isNotEmpty)
+                                const Text('AI illustration · CC0 1.0'),
+                              TextButton.icon(
+                                icon: const Icon(Icons.copy),
+                                label: const Text('Copy source link'),
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: source),
+                                  );
+                                  if (c.mounted)
+                                    message(c, 'Source link copied.');
+                                },
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (source.isNotEmpty)
                         Material(
                           color: p.card,
                           shape: RoundedRectangleBorder(
@@ -660,7 +708,9 @@ class _Detail extends State<Detail> {
                       ),
                     ),
                     Text(
-                      '${timeOf(d.minutes)} total',
+                      d.minutes < 0
+                          ? 'Time unknown'
+                          : '${timeOf(d.minutes)} total',
                       style: TextStyle(fontSize: 12, color: p.muted),
                     ),
                   ],

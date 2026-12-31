@@ -1,8 +1,18 @@
 # Lutong Bahay
 
-An offline Android cookbook built with Flutter. Filipino food opens first. Browse by cuisine, region or category, or search for multiple ingredients in the same recipe. The catalog, instructions and dish images ship inside the APK. No sign-in, analytics service or network permission is required.
+A Flutter cookbook for Android with optional online search and offline downloads. Filipino food opens first. Browse by cuisine, region or category, or search for multiple ingredients in the same recipe. The catalog, instructions and dish images ship inside the APK. Local browsing, personal recipes and downloaded dishes work without a connection. No account is needed.
 
 ![Home, cuisines, cooking and recipe editor](docs/preview.png)
+
+## Online recipes
+
+1. Tap **Home → Online**. Enter a dish or ingredient and submit, or choose a suggestion. The **Illustrated** shortcut shows dishes with artwork. Tap **Load more** to continue a search.
+2. Open a result to preview its ingredients and steps. Tap **Download** to keep that version on this device. The app also saves eligible CC0 illustrations when available. If the picture is missing, the instructions still work.
+3. Open **Saved → Downloads** even in airplane mode. Downloads also appear in local search and Cuisines. Tap the heart to add a favorite. Removing a download also removes its favorite. Download it again to get a fresh copy.
+
+The Android internet permission supports HTTPS requests to [Open Recipe Corpus](https://github.com/Rippy1911/open-recipe-corpus) at `recipes.airon.app`. Only explicit online searches and recipe requests use it. No personal recipes, backups, local searches or favorites are uploaded. A connection failure leaves your library usable.
+
+The online selection depends on the provider’s English catalog, including machine translations of Polish recipes. Check quantities and instructions before cooking. Online entries are separate from the built-in source-checked collection. Open **Source & license** for the authors, original page, history and changes. Text from Open Recipe Corpus is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and reformatted here under the same license. Downloaded illustrations are AI-generated and [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Cooking
 
@@ -11,7 +21,7 @@ An offline Android cookbook built with Flutter. Filipino food opens first. Brows
 - Tap a heart to save a recipe. The ingredient checklist and batch controls are local to an open recipe. Only leading numeric quantities scale. Adjust seasoning, package sizes and whole items by hand.
 - **Start cooking** keeps the display awake. The in-app countdown is intended for foreground use. It does not schedule an Android alarm.
 - Use **My recipes** to add, edit or delete personal entries. Enter one step or ingredient per line. The photo picker copies a compressed image into local storage.
-- Use the top-right menu for dark mode and JSON backup or restore. Backups contain personal entries, pictures, favorites and theme. They are plain files, so choose a private location. Restore replaces the personal collection after validation and confirmation. The built-in catalog remains unchanged.
+- Use the top-right menu for dark mode and JSON backup or restore. Backups contain personal entries, downloads with credits, pictures, favorites and theme. Restoring an older backup without downloads clears current downloads. They are plain files, so choose a private location. Restore replaces the personal collection after validation and confirmation. The built-in catalog remains unchanged.
 
 ## Catalog and attribution
 
@@ -42,6 +52,7 @@ Pushes to main and pull requests run the checks and upload a preview APK. Tags b
 
 ## Code map
 
+- `lib/online.dart` and `lib/recipe_api.dart` handle online discovery, preview and offline copies.
 - `lib/book.dart` defines recipe validation, backup state and portion scaling.
 - `lib/main.dart`, `lib/detail.dart` and `lib/editor.dart` contain the catalog, cook mode and personal editor.
 - `android/app/src/main/java/ph/maynbyte/lutongbahay/MainActivity.java` handles SQLite transactions, Android documents, photo import and the keep-awake flag. The local serialized collection has a 48 MiB limit.
