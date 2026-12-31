@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'book.dart';
+import 'recipe_api.dart';
 
 part 'detail.dart';
+part 'online.dart';
 part 'editor.dart';
 
 void main() {
@@ -106,7 +108,9 @@ class Palette {
       Theme.of(c).brightness == Brightness.dark ? night : light;
 }
 
-String timeOf(int minutes) => minutes < 60
+String timeOf(int minutes) => minutes < 0
+    ? 'Unknown'
+    : minutes < 60
     ? '$minutes min'
     : "${minutes ~/ 60} hr${minutes % 60 == 0 ? '' : ' ${minutes % 60} min'}";
 
@@ -280,7 +284,7 @@ class Photo extends StatelessWidget {
         child: Icon(Icons.soup_kitchen_outlined, size: 48, color: p.accent),
       ),
     );
-    if (!dish.mine) {
+    if (!dish.mine && !dish.fromWeb) {
       return Image.asset(
         'assets/photos/${dish.id}.webp',
         fit: BoxFit.cover,
@@ -383,10 +387,10 @@ class _Browse extends State<Browse> {
       showAboutDialog(
         context: context,
         applicationName: 'Lutong Bahay',
-        applicationVersion: '1.0',
+        applicationVersion: '1.1',
         children: [
           const Text(
-            'Built for offline use. Photos are AI illustrations. Source verified means a published reference was checked for the dish. The home versions, timing estimates and serving adjustments are not kitchen-tested. Personal recipes stay on this device. Export a backup before uninstalling.',
+            'Online search sends your query to Open Recipe Corpus. Local search and downloads work offline. Built-in images are AI illustrations. Source verified means a published reference was checked for the dish. The home versions, timing estimates and serving adjustments are not kitchen-tested. Personal recipes stay on this device. Export a backup before uninstalling.',
           ),
         ],
       );
@@ -396,7 +400,10 @@ class _Browse extends State<Browse> {
       if (v == 'export') {
         final done = await local.invokeMethod<bool>('export', b.encode());
         if (done == true && mounted) {
-          message(context, 'Backup saved with personal recipes and favorites.');
+          message(
+            context,
+            'Backup saved with recipes, downloads and favorites.',
+          );
         }
       } else {
         final raw = await local.invokeMethod<String>('import');
@@ -405,7 +412,7 @@ class _Browse extends State<Browse> {
         if (!await confirm(
               context,
               'Restore backup?',
-              'Replace your personal collection with ${test.own.length} recipes and ${test.saved.length} favorites? Built-in recipes stay intact.',
+              'Replace your personal collection with ${test.own.length} personal recipes, ${test.downloads.length} downloads and ${test.saved.length} favorites? Built-in recipes stay intact.',
               'Restore',
             ) ||
             !mounted) {
@@ -451,7 +458,7 @@ class _Browse extends State<Browse> {
                         Icon(Icons.offline_pin, size: 15, color: p.fresh),
                         gap(5),
                         Text(
-                          '100% Offline',
+                          'Offline ready',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -479,7 +486,7 @@ class _Browse extends State<Browse> {
                 icon: Icons.upload_file_outlined,
                 label: 'Export backup',
                 subtitle:
-                    'Save ${b.own.length} personal recipes and ${b.saved.length} favorites',
+                    'Save ${b.own.length} personal recipes, ${b.downloads.length} downloads and favorites',
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   settings('export');
@@ -497,7 +504,7 @@ class _Browse extends State<Browse> {
               _sheetTile(
                 icon: Icons.info_outline_rounded,
                 label: 'About & credits',
-                subtitle: 'Offline catalog notes and recipe references',
+                subtitle: 'Online search, local storage and recipe references',
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   settings('about');
@@ -774,7 +781,11 @@ class _Browse extends State<Browse> {
                     children: [
                       Flexible(
                         child: Text(
-                          d.mine ? 'My recipe' : d.group,
+                          d.mine
+                              ? 'My recipe'
+                              : d.fromWeb
+                              ? 'Downloaded'
+                              : d.group,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1123,7 +1134,7 @@ class _Browse extends State<Browse> {
           (d) =>
               (group == null || d.group == group) &&
               (region == null || d.region == region) &&
-              (!quickOnly || d.minutes <= 40) &&
+              (!quickOnly || (d.minutes >= 0 && d.minutes <= 40)) &&
               words.every(d.index.contains),
         )
         .toList();
@@ -1259,7 +1270,34 @@ class _Browse extends State<Browse> {
                             children: [
                               if (cuisine != null)
                                 BackButton(onPressed: () => reset(1)),
-                              Expanded(child: Text(heading, style: title(32))),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(heading, style: title(32)),
+                                ),
+                              ),
+                              if (tab == 0 || tab == 2)
+                                FilledButton.tonalIcon(
+                                  onPressed: () => Navigator.push(
+                                    c,
+                                    MaterialPageRoute(
+                                      builder: (_) => OnlineRecipes(
+                                        b,
+                                        showDownloads: tab == 2,
+                                      ),
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    tab == 0
+                                        ? Icons.public
+                                        : Icons.download_done,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    tab == 0 ? 'Online' : 'Downloads',
+                                  ),
+                                ),
                               if (tab == 3)
                                 FilledButton.tonalIcon(
                                   onPressed: () => edit(c, b),

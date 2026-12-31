@@ -53,7 +53,9 @@ class Dish {
   final String id, name, cuisine, group, region, source, photo, unit;
   final int prep, cook, serves;
   final List<String> ingredients, steps;
-  final bool mine;
+  final bool mine, fromWeb;
+  final String credits;
+  static final remoteId = RegExp(r'^orc-[a-z0-9_-]+:[a-zA-Z0-9_-]+$');
   late final Uint8List? image = photo.isEmpty ? null : base64Decode(photo);
   late final String index = [
     name,
@@ -62,13 +64,13 @@ class Dish {
     region,
     ...ingredients,
   ].join(' ').toLowerCase();
-  int get minutes => prep + cook;
+  int get minutes => prep < 0 || cook < 0 ? -1 : prep + cook;
   String get level => steps.length > 5
       ? 'Advanced'
       : minutes > 50 || steps.length > 3
       ? 'Moderate'
       : 'Easy';
-  Dish(Map d, {this.mine = false})
+  Dish(Map d, {this.mine = false, this.fromWeb = false})
     : id = d['id'],
       unit = d['unit'] ?? 'servings',
       name = d['name'],
@@ -76,31 +78,46 @@ class Dish {
       group = d['group'],
       region = d['region'] ?? '',
       source = mine ? '' : d['source'] ?? '',
-      photo = mine ? d['photo'] ?? '' : '',
+      credits = fromWeb ? d['credits'] : '',
+      photo = mine || fromWeb ? d['photo'] ?? '' : '',
       prep = d['prep'],
       cook = d['cook'],
       serves = d['serves'],
       ingredients = List<String>.from(d['ingredients']),
       steps = List<String>.from(d['steps']) {
-    if (!RegExp(mine ? r'^user-\d+$' : r'^[a-z0-9-]+$').hasMatch(id) ||
+    final pattern = fromWeb
+        ? remoteId
+        : RegExp(mine ? r'^user-\d+$' : r'^[a-z0-9-]+$');
+    if (!pattern.hasMatch(id) ||
+        (fromWeb &&
+            (mine ||
+                credits.trim().isEmpty ||
+                !source.startsWith('https://'))) ||
         name.trim().isEmpty ||
         cuisine.trim().isEmpty ||
         group.trim().isEmpty ||
         serves < 1 ||
         serves > 999 ||
-        prep < 0 ||
-        cook < 0 ||
-        minutes < 1 ||
+        prep < (fromWeb ? -1 : 0) ||
+        cook < (fromWeb ? -1 : 0) ||
+        (!fromWeb && minutes < 1) ||
         ingredients.isEmpty ||
         steps.isEmpty ||
         [...steps, ...ingredients].any((e) => e.trim().isEmpty) ||
         photo.length > 4000000)
       throw const FormatException('Invalid recipe');
+    if (fromWeb && photo.isNotEmpty && !isWebp(image!)) {
+      throw const FormatException('Invalid illustration');
+    }
     if (mine &&
         photo.isNotEmpty &&
         (image!.length < 3 || image![0] != 255 || image![1] != 216))
       throw const FormatException('Invalid picture');
   }
+  static bool isWebp(Uint8List bytes) =>
+      bytes.length >= 16 &&
+      ascii.decode(bytes.sublist(0, 4), allowInvalid: true) == 'RIFF' &&
+      ascii.decode(bytes.sublist(8, 12), allowInvalid: true) == 'WEBP';
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -108,6 +125,7 @@ class Dish {
     'group': group,
     'region': region,
     'photo': photo,
+    if (fromWeb) ...{'source': source, 'credits': credits, 'unit': unit},
     'prep': prep,
     'cook': cook,
     'serves': serves,
@@ -119,16 +137,32 @@ class Dish {
 class Book extends ChangeNotifier {
   final List<Dish> included;
   List<Dish> own = [];
+  List<Dish> downloads = [];
+
+  Dish? downloaded(String id) => downloads.where((d) => d.id == id).firstOrNull;
+
+  Future<void> download(Dish dish) async {
+    if (!dish.fromWeb) throw ArgumentError('Expected an online recipe');
+    if (downloaded(dish.id) != null) return;
+    await change(() => downloads.insert(0, dish));
+  }
+
+  Future<void> removeDownload(String id) => change(() {
+    if (downloaded(id) == null) return;
+    downloads.removeWhere((d) => d.id == id);
+    saved.remove(id);
+  });
   Set<String> saved = {};
   bool dark = false;
   bool busy = false;
   Book(this.included);
-  List<Dish> get all => [...included, ...own];
+  List<Dish> get all => [...included, ...own, ...downloads];
   Set<String> get cuisines => all.map((e) => e.cuisine).toSet();
   Set<String> get groups => all.map((e) => e.group).toSet();
   String encode() => jsonEncode({
     'format': 'lutong-1',
     'recipes': own,
+    'downloads': downloads,
     'saved': saved.toList(),
     'dark': dark,
   });
@@ -137,13 +171,19 @@ class Book extends ChangeNotifier {
     if (d['format'] != 'lutong-1')
       throw const FormatException('Unknown backup');
     final items = [for (final m in d['recipes'] as List) Dish(m, mine: true)];
-    final ids = items.map((e) => e.id).toSet();
-    if (items.length != ids.length)
+    // Original lutong-1 backups predate the optional downloads list.
+    final offline = [
+      for (final m in (d['downloads'] ?? const []) as List)
+        Dish(m, fromWeb: true),
+    ];
+    final ids = [...items, ...offline].map((e) => e.id).toSet();
+    if (items.length + offline.length != ids.length)
       throw const FormatException('Duplicate recipe');
     ids.addAll(included.map((e) => e.id));
     final fav = Set<String>.from(d['saved'])..retainAll(ids);
     final bool night = d['dark'];
     own = items;
+    downloads = offline;
     saved = fav;
     dark = night;
   }
